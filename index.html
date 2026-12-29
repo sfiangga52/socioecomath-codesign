@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoMath Co-Designer — AI Co-Planner for Socio-Ecological Mathematics</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              950: '#071527',
+              900: '#0B1F3A',
+              800: '#122E53',
+              700: '#1A3F6E',
+            },
+            eco: {
+              600: '#0D9488',
+              500: '#14B8A6',
+              100: '#CCFBF1',
+              50: '#F0FDFA',
+            },
+            ambercta: {
+              500: '#F59E0B',
+              600: '#D97706',
+              400: '#FBBF24',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #F1F5F9;
+      color: #0F172A;
+    }
+
+    /* Subtle custom scrollbar for the left planning panel */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #F8FAFC;
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Loading shimmer */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .shimmer-bar {
+      background: linear-gradient(90deg, #E2E8F0 25%, #F8FAFC 50%, #E2E8F0 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.6s infinite linear;
+    }
+
+    /* Toast animation */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-toast {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+
+    /* Clean Print / PDF Export Styles */
+    @media print {
+      header, hero, #heroSection, #leftPanel, #refinementBar, #validationBox, #draftActionsBar, .no-print, #lessonBankView, #toastContainer {
+        display: none !important;
+      }
+      body {
+        background: #FFFFFF !important;
+      }
+      #rightPanel {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+      }
+      .print-section {
+        display: block !important;
+        page-break-inside: avoid;
+      }
+      .print-tab-btn-row {
+        display: none !important;
+      }
+      #draftPrintHeader {
+        display: block !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ================= HEADER / NAVIGATION ================= -->
+  <header class="bg-navy-900 text-white sticky top-0 z-40 shadow-md border-b border-navy-800 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0 cursor-pointer" onclick="switchView('planner')">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-eco-500 to-emerald-600 flex items-center justify-center shadow-inner flex-shrink-0">
+          <i data-lucide="compass" class="w-6 h-6 text-white"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">EcoMath Co-Designer</h1>
+          <p class="text-[11px] sm:text-xs text-slate-300 leading-tight truncate">AI Co-Planner for Socio-Ecological Mathematics</p>
+        </div>
+      </div>
+
+      <!-- Nav Tabs -->
+      <nav class="flex items-center gap-1.5 sm:gap-2">
+        <button id="navCoDesigner" onclick="switchView('planner')"
+          class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-navy-900 shadow-sm flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+          <span>Co-Designer</span>
+        </button>
+
+        <button id="navLessonBank" onclick="switchView('bank')"
+          class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-200 hover:bg-navy-800 flex items-center gap-1.5">
+          <i data-lucide="folder-kanban" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Lesson Bank</span>
+          <span id="bankCountBadge" class="ml-0.5 px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-ambercta-500 text-navy-950">0</span>
+        </button>
+
+        <button onclick="openQualityModal()"
+          class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all text-slate-200 hover:bg-navy-800 flex items-center gap-1.5">
+          <i data-lucide="shield-check" class="w-4 h-4 text-eco-400"></i>
+          <span class="hidden md:inline">Quality Standards</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ================= HERO SECTION (ONLY IN PLANNER VIEW) ================= -->
+  <section id="heroSection" class="bg-gradient-to-br from-navy-900 via-navy-800 to-slate-900 text-white border-b border-navy-700/60 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 lg:py-9">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <!-- Left Copy -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="inline-flex items-center gap-2 text-amber-400 font-bold tracking-wider uppercase text-xs">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            FOR MATHEMATICS TEACHERS
+          </div>
+          <h2 class="text-3xl sm:text-4xl lg:text-[2.6rem] font-extrabold tracking-tight leading-[1.12]">
+            Co-design meaningful math, <span class="text-teal-300">faster.</span>
+          </h2>
+          <p class="text-slate-300 text-sm sm:text-base max-w-2xl leading-relaxed">
+            Integrate real-world <strong class="text-white">socio-ecological issues</strong> — or upload your own local photo — with dynamic digital tools like <strong class="text-white">GeoGebra</strong> and <strong class="text-white">Desmos</strong>. Every AI-generated draft passes through your validation checklist before entering the classroom.
+          </p>
+
+          <!-- Feature Pills -->
+          <div class="flex flex-wrap gap-2 pt-1">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-ambercta-500 text-navy-950 text-xs font-bold shadow-sm">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Co-Designed
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-navy-900 text-xs font-semibold">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-eco-600"></i> Math Accuracy
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-navy-900 text-xs font-semibold">
+              <i data-lucide="leaf" class="w-3.5 h-3.5 text-emerald-600"></i> Eco-Relevance
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-navy-900 text-xs font-semibold">
+              <i data-lucide="laptop" class="w-3.5 h-3.5 text-sky-600"></i> Digital Tool Ready
+            </span>
+          </div>
+        </div>
+
+        <!-- Right 4-Step Workflow Tracker -->
+        <div class="lg:col-span-5 space-y-2.5">
+          <div id="stepCard1" class="flex items-center gap-3.5 p-3 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 transition-all">
+            <div class="w-8 h-8 rounded-full bg-eco-600 text-white font-bold text-sm flex items-center justify-center flex-shrink-0">1</div>
+            <div>
+              <p class="text-sm font-bold leading-tight">Planning Input</p>
+              <p class="text-xs text-slate-300">Grade, topic/photo, math focus, digital tool</p>
+            </div>
+          </div>
+          <div id="stepCard2" class="flex items-center gap-3.5 p-3 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 transition-all">
+            <div class="w-8 h-8 rounded-full bg-eco-600 text-white font-bold text-sm flex items-center justify-center flex-shrink-0">2</div>
+            <div>
+              <p class="text-sm font-bold leading-tight">Draft by Co-Planner AI</p>
+              <p class="text-xs text-slate-300">AI drafts &amp; adapts, you decide</p>
+            </div>
+          </div>
+          <div id="stepCard3" class="flex items-center gap-3.5 p-3 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 transition-all">
+            <div class="w-8 h-8 rounded-full bg-eco-600 text-white font-bold text-sm flex items-center justify-center flex-shrink-0">3</div>
+            <div>
+              <p class="text-sm font-bold leading-tight">Validation Checklist</p>
+              <p class="text-xs text-slate-300">Safety net for AI outputs</p>
+            </div>
+          </div>
+          <div id="stepCard4" class="flex items-center gap-3.5 p-3 rounded-2xl bg-ambercta-500 text-navy-950 shadow-lg transition-all">
+            <div class="w-8 h-8 rounded-full bg-navy-900 text-amber-400 font-bold text-sm flex items-center justify-center flex-shrink-0">
+              <i data-lucide="check" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <p class="text-sm font-bold leading-tight">Approve Draft</p>
+              <p class="text-xs text-navy-900/80 font-medium">Save to shared Lesson Bank</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MAIN CONTENT ================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===== VIEW 1: CO-DESIGNER WORKSPACE ===== -->
+    <div id="plannerView" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT PANEL: Planning Input Form -->
+      <aside id="leftPanel" class="lg:col-span-5 xl:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden lg:sticky lg:top-20">
+        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-eco-600"></i>
+            <h3 class="text-sm font-bold text-navy-900">Planning Input</h3>
+          </div>
+          <button onclick="resetForm()" class="text-xs font-medium text-slate-500 hover:text-navy-900 transition">Reset</button>
+        </div>
+
+        <div class="p-5 space-y-5 lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto custom-scroll">
+
+          <!-- 1. Socio-Ecological Topic Selector (Two Tabs) -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+              1. Socio-Ecological Topic
+            </label>
+            <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-xl mb-3">
+              <button type="button" id="topicTabPreset" onclick="switchTopicTab('preset')"
+                class="py-2 text-xs font-semibold rounded-lg transition-all bg-white text-navy-900 shadow-sm">
+                Preset Topics
+              </button>
+              <button type="button" id="topicTabUpload" onclick="switchTopicTab('upload')"
+                class="py-2 text-xs font-semibold rounded-lg transition-all text-slate-600 hover:text-navy-900 flex items-center justify-center gap-1">
+                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                Upload Photo
+              </button>
+            </div>
+
+            <!-- Tab A: Preset Topics -->
+            <div id="presetTopicContainer" class="space-y-2.5">
+              <select id="presetTopicSelect" onchange="handlePresetChange(this.value)"
+                class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-eco-500 focus:border-eco-500 outline-none bg-white font-medium text-slate-800">
+              </select>
+              <div id="selectedPresetCard" class="p-3 rounded-xl bg-eco-50 border border-eco-100 flex items-start gap-3">
+                <div id="selectedPresetEmoji" class="text-2xl leading-none mt-0.5">🌳</div>
+                <div class="min-w-0">
+                  <p id="selectedPresetTitle" class="text-xs font-bold text-navy-900"></p>
+                  <p id="selectedPresetDesc" class="text-[11px] text-slate-600 mt-0.5 leading-snug"></p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab B: Upload Photo & Comment -->
+            <div id="uploadTopicContainer" class="hidden space-y-3">
+              <!-- Dropzone -->
+              <div id="photoDropzone"
+                ondragover="handleDragOver(event)"
+                ondragleave="handleDragLeave(event)"
+                ondrop="handleDrop(event)"
+                onclick="document.getElementById('photoFileInput').click()"
+                class="border-2 border-dashed border-slate-300 hover:border-eco-500 bg-slate-50 hover:bg-eco-50/40 rounded-xl p-4 text-center cursor-pointer transition-all">
+                <input type="file" id="photoFileInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleFileSelect(event)" />
+                <div id="uploadPlaceholder" class="space-y-1.5">
+                  <div class="w-10 h-10 mx-auto rounded-full bg-eco-100 text-eco-600 flex items-center justify-center">
+                    <i data-lucide="image-plus" class="w-5 h-5"></i>
+                  </div>
+                  <p class="text-xs font-semibold text-navy-900">Click to upload or drag &amp; drop a photo</p>
+                  <p class="text-[11px] text-slate-500">JPG, PNG, or WebP (local environmental issue)</p>
+                </div>
+                <div id="uploadPreviewWrap" class="hidden relative">
+                  <img id="uploadPreviewImg" src="" alt="Uploaded socio-ecological context" class="w-full h-36 object-cover rounded-lg border border-slate-200" />
+                  <button type="button" onclick="removeUploadedPhoto(event)"
+                    class="absolute top-2 right-2 w-7 h-7 rounded-full bg-slate-900/80 hover:bg-red-600 text-white flex items-center justify-center shadow transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Privacy Notice -->
+              <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/70 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                <i data-lucide="alert-circle" class="w-3.5 h-3.5 flex-shrink-0"></i>
+                <span>Avoid uploading photos showing students' identifiable faces.</span>
+              </p>
+
+              <!-- Teacher Commentary -->
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Teacher Observation / Context Comment</label>
+                <textarea id="photoCommentInput" rows="3"
+                  placeholder="e.g., This is the parking lot outside our school during noon. There is minimal tree shade, and students noticed high surface heat. How can we model temperature reduction?"
+                  class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-eco-500 focus:border-eco-500 outline-none resize-none"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Grade Level & Math Strands -->
+          <div class="space-y-3">
+            <div>
+              <label for="gradeLevelSelect" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                2. Grade Level
+              </label>
+              <select id="gradeLevelSelect" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-eco-500 focus:border-eco-500 outline-none bg-white font-medium text-slate-800">
+                <option value="Grade 6 (Middle School)">Grade 6 (Middle School)</option>
+                <option value="Grade 7 (Middle School)">Grade 7 (Middle School)</option>
+                <option value="Grade 8 (Middle School)">Grade 8 (Middle School)</option>
+                <option value="Grade 9 (High School)" selected>Grade 9 (High School)</option>
+                <option value="Grade 10 (High School)">Grade 10 (High School)</option>
+                <option value="Grade 11 (High School)">Grade 11 (High School)</option>
+                <option value="Grade 12 (High School)">Grade 12 (High School)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Math Strands <span class="font-normal text-slate-400 normal-case">(select one or more)</span>
+              </label>
+              <div id="mathStrandsContainer" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- 3. Digital Tool Selector -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              3. Digital Tools <span class="font-normal text-slate-400 normal-case">(multi-select)</span>
+            </label>
+            <div id="digitalToolsContainer" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- 4. Curriculum Standard / Learning Objective -->
+          <div>
+            <label for="standardInput" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              4. Curriculum Standard / Objective
+            </label>
+            <textarea id="standardInput" rows="2"
+              placeholder="e.g., Model real-world relationships using linear or exponential functions and interpret parameters in context."
+              class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-eco-500 focus:border-eco-500 outline-none resize-none"></textarea>
+          </div>
+
+          <!-- 5. Class Parameters Grid -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              5. Class Parameters
+            </label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5">
+              <div>
+                <span class="block text-[11px] text-slate-500 mb-1">Sessions</span>
+                <input id="paramSessions" type="number" min="1" max="10" value="2"
+                  class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-eco-500 outline-none font-semibold text-navy-900" />
+              </div>
+              <div>
+                <span class="block text-[11px] text-slate-500 mb-1">Minutes / Session</span>
+                <input id="paramMinutes" type="number" min="20" max="120" step="5" value="50"
+                  class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-eco-500 outline-none font-semibold text-navy-900" />
+              </div>
+              <div>
+                <span class="block text-[11px] text-slate-500 mb-1">Students</span>
+                <input id="paramStudents" type="number" min="1" max="60" value="30"
+                  class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-eco-500 outline-none font-semibold text-navy-900" />
+              </div>
+              <div>
+                <span class="block text-[11px] text-slate-500 mb-1">Group Size</span>
+                <input id="paramGroupSize" type="number" min="1" max="10" value="4"
+                  class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-eco-500 outline-none font-semibold text-navy-900" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. Task Depth Toggle -->
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              6. Task Depth Target
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="depthBalancedBtn" onclick="setTaskDepth('Balanced')"
+                class="p-2.5 rounded-xl border-2 text-left transition-all border-slate-200 bg-white hover:border-slate-300">
+                <p class="text-xs font-bold text-navy-900">Balanced</p>
+                <p class="text-[10px] text-slate-500 leading-tight mt-0.5">Conceptual + Procedural</p>
+              </button>
+              <button type="button" id="depthDeepBtn" onclick="setTaskDepth('Deep Modeling')"
+                class="p-2.5 rounded-xl border-2 text-left transition-all border-navy-900 bg-navy-900 text-white shadow-sm">
+                <p class="text-xs font-bold">Deep Modeling</p>
+                <p class="text-[10px] text-slate-300 leading-tight mt-0.5">Critical Eco-Reasoning</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- 7. Primary Action Button -->
+          <button id="generateBtn" onclick="generateLessonDraft()"
+            class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ambercta-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-navy-950 font-bold text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Co-Design with AI</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- RIGHT PANEL: AI Workspace & Preview -->
+      <section id="rightPanel" class="lg:col-span-7 xl:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 min-h-[600px] flex flex-col overflow-hidden">
+
+        <!-- STATE A: Empty / Initial State with 6 Quick-Start Cards -->
+        <div id="emptyState" class="p-6 sm:p-10 flex-1 flex flex-col justify-center">
+          <div class="text-center max-w-xl mx-auto mb-8">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-eco-600">
+              <i data-lucide="drafting-compass" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-xl sm:text-2xl font-extrabold text-navy-900">Your Lesson Draft will appear here</h3>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+              Select a socio-ecological topic (or upload your own photo) and digital tools on the left, then click <strong class="text-navy-900">Co-Design with AI</strong>. You can also jump right in with one of the quick-start contexts below:
+            </p>
+          </div>
+
+          <div id="quickStartGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- STATE B: Loading State -->
+        <div id="loadingState" class="hidden p-8 sm:p-12 flex-1 flex flex-col items-center justify-center text-center">
+          <div class="relative w-16 h-16 mb-6">
+            <div class="absolute inset-0 rounded-full border-4 border-eco-100"></div>
+            <div class="absolute inset-0 rounded-full border-4 border-eco-600 border-t-transparent animate-spin"></div>
+            <div class="absolute inset-0 flex items-center justify-center text-eco-600">
+              <i data-lucide="sparkles" class="w-6 h-6"></i>
+            </div>
+          </div>
+          <h3 id="loadingTitle" class="text-lg font-bold text-navy-900">Analyzing socio-ecological context...</h3>
+          <p id="loadingSubtitle" class="text-xs text-slate-500 mt-1 max-w-sm">Building mathematics modeling tasks aligned with your selected digital tools.</p>
+
+          <div class="w-full max-w-md mt-8 space-y-3 text-left">
+            <div class="h-4 rounded-full shimmer-bar w-3/4"></div>
+            <div class="h-4 rounded-full shimmer-bar w-full"></div>
+            <div class="h-4 rounded-full shimmer-bar w-5/6"></div>
+            <div class="h-16 rounded-xl shimmer-bar w-full mt-4"></div>
+          </div>
+        </div>
+
+        <!-- STATE C: Generated Draft View -->
+        <div id="draftState" class="hidden flex-1 flex flex-col">
+          <!-- Print-only Header -->
+          <div id="draftPrintHeader" class="hidden p-4 border-b border-slate-300 mb-4">
+            <p class="text-xs font-bold uppercase text-eco-700">EcoMath Co-Designer • Lesson Plan</p>
+            <h1 id="printTitle" class="text-2xl font-bold text-navy-900 mt-1"></h1>
+            <p id="printMeta" class="text-xs text-slate-600 mt-1"></p>
+          </div>
+
+          <!-- Draft Top Header -->
+          <div class="p-5 sm:p-6 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5" id="draftBadges"></div>
+              <h3 id="draftTitle" class="text-xl font-extrabold text-navy-900 leading-tight"></h3>
+              <p id="draftSummary" class="text-xs sm:text-sm text-slate-600"></p>
+            </div>
+            <div id="draftPhotoWrap" class="hidden flex-shrink-0">
+              <img id="draftPhotoThumb" src="" alt="Issue photo" class="w-24 h-20 object-cover rounded-xl border border-slate-300 shadow-sm" />
+            </div>
+          </div>
+
+          <!-- Draft Tabs -->
+          <div class="px-5 pt-3 border-b border-slate-200 flex items-center gap-1 overflow-x-auto print-tab-btn-row no-print">
+            <button onclick="switchDraftTab('overview')" id="dtab-overview" class="dtab px-3.5 py-2.5 text-xs font-bold border-b-2 border-eco-600 text-eco-600 whitespace-nowrap">Overview &amp; Context</button>
+            <button onclick="switchDraftTab('digital')" id="dtab-digital" class="dtab px-3.5 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-navy-900 whitespace-nowrap">Digital Tool Guide</button>
+            <button onclick="switchDraftTab('activity')" id="dtab-activity" class="dtab px-3.5 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-navy-900 whitespace-nowrap">Student Activity Sheet</button>
+            <button onclick="switchDraftTab('reflection')" id="dtab-reflection" class="dtab px-3.5 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-navy-900 whitespace-nowrap">Critical HOTS Questions</button>
+          </div>
+
+          <!-- Draft Content Panels -->
+          <div class="p-5 sm:p-6 flex-1 space-y-6">
+            <!-- Tab 1: Overview & Socio-Ecological Context -->
+            <div id="dpanel-overview" class="print-section space-y-5">
+              <div class="p-4 rounded-xl bg-eco-50 border border-eco-100">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-eco-700 mb-1 flex items-center gap-1.5">
+                  <i data-lucide="help-circle" class="w-3.5 h-3.5"></i> Guiding Question
+                </p>
+                <p id="draftGuidingQ" class="text-sm sm:text-base font-bold text-navy-900 leading-snug"></p>
+              </div>
+
+              <div>
+                <h4 class="text-sm font-bold text-navy-900 mb-2 flex items-center gap-2">
+                  <i data-lucide="target" class="w-4 h-4 text-eco-600"></i> Learning Objectives
+                </h4>
+                <ul id="draftObjectives" class="space-y-1.5 text-sm text-slate-700 list-disc pl-5"></ul>
+              </div>
+
+              <div>
+                <h4 class="text-sm font-bold text-navy-900 mb-2 flex items-center gap-2">
+                  <i data-lucide="globe" class="w-4 h-4 text-emerald-600"></i> Socio-Ecological Context
+                </h4>
+                <p id="draftContext" class="text-sm text-slate-700 leading-relaxed"></p>
+              </div>
+
+              <div>
+                <h4 class="text-sm font-bold text-navy-900 mb-2 flex items-center gap-2">
+                  <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i> Lesson Pacing
+                </h4>
+                <div id="draftPacing" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Digital Tool Integration Guide -->
+            <div id="dpanel-digital" class="hidden print-section space-y-4">
+              <h4 class="text-sm font-bold text-navy-900 flex items-center gap-2">
+                <i data-lucide="laptop" class="w-4 h-4 text-sky-600"></i> Digital Tool Integration Guide
+              </h4>
+              <div id="draftDigitalGuide" class="space-y-3"></div>
+            </div>
+
+            <!-- Tab 3: Student Activity Sheet -->
+            <div id="dpanel-activity" class="hidden print-section space-y-4">
+              <h4 class="text-sm font-bold text-navy-900 flex items-center gap-2">
+                <i data-lucide="clipboard-list" class="w-4 h-4 text-eco-600"></i> Student Activity Sheet (Scaffolded Tasks)
+              </h4>
+              <div id="draftActivitySteps" class="space-y-3"></div>
+            </div>
+
+            <!-- Tab 4: Critical Math & Eco-Reflection Questions -->
+            <div id="dpanel-reflection" class="hidden print-section space-y-4">
+              <h4 class="text-sm font-bold text-navy-900 flex items-center gap-2">
+                <i data-lucide="brain-circuit" class="w-4 h-4 text-purple-600"></i> Critical Math &amp; Eco-Reflection (HOTS)
+              </h4>
+              <div id="draftHotsList" class="space-y-3"></div>
+            </div>
+          </div>
+
+          <!-- Refinement Bar (Co-Planner Follow-Up) -->
+          <div id="refinementBar" class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 no-print">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1.5 flex items-center gap-1.5">
+              <i data-lucide="message-square-plus" class="w-3.5 h-3.5 text-eco-600"></i>
+              Co-Planner Follow-Up Instruction
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="refineInput" type="text"
+                placeholder="e.g., Make the Desmos task simpler for Grade 8, or add an assessment rubric..."
+                onkeydown="if(event.key==='Enter') refineCurrentDraft()"
+                class="flex-1 px-3.5 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-eco-500 outline-none bg-white" />
+              <button id="refineBtn" onclick="refineCurrentDraft()"
+                class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0">
+                <i data-lucide="wand-2" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>Refine Draft</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive Validation Checklist -->
+          <div id="validationBox" class="p-5 bg-amber-50/70 border-t border-amber-200 no-print">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h4 class="text-sm font-bold text-navy-900 flex items-center gap-1.5">
+                  <i data-lucide="shield-check" class="w-4 h-4 text-amber-600"></i>
+                  Validation Checklist (Safety Net)
+                </h4>
+                <p class="text-[11px] text-slate-600">Review all 4 criteria before approving and saving to the Lesson Bank.</p>
+              </div>
+              <span id="checklistProgress" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-800">0/4 Checked</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-amber-200/80 cursor-pointer hover:border-amber-400 transition">
+                <input type="checkbox" class="val-check mt-0.5 w-4 h-4 accent-eco-600 rounded" onchange="updateValidationState()" />
+                <div>
+                  <p class="text-xs font-bold text-navy-900">Mathematical Accuracy</p>
+                  <p class="text-[10px] text-slate-500">Equations, variables, and units are correct.</p>
+                </div>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-amber-200/80 cursor-pointer hover:border-amber-400 transition">
+                <input type="checkbox" class="val-check mt-0.5 w-4 h-4 accent-eco-600 rounded" onchange="updateValidationState()" />
+                <div>
+                  <p class="text-xs font-bold text-navy-900">Socio-Ecological Relevance</p>
+                  <p class="text-[10px] text-slate-500">Authentic issue tied to community/global impact.</p>
+                </div>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-amber-200/80 cursor-pointer hover:border-amber-400 transition">
+                <input type="checkbox" class="val-check mt-0.5 w-4 h-4 accent-eco-600 rounded" onchange="updateValidationState()" />
+                <div>
+                  <p class="text-xs font-bold text-navy-900">Digital Tool Integration</p>
+                  <p class="text-[10px] text-slate-500">Tool steps add genuine insight beyond paper.</p>
+                </div>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-amber-200/80 cursor-pointer hover:border-amber-400 transition">
+                <input type="checkbox" class="val-check mt-0.5 w-4 h-4 accent-eco-600 rounded" onchange="updateValidationState()" />
+                <div>
+                  <p class="text-xs font-bold text-navy-900">Equity &amp; Accessibility</p>
+                  <p class="text-[10px] text-slate-500">Clear scaffolds for diverse math learners.</p>
+                </div>
+              </label>
+            </div>
+
+            <div id="draftActionsBar" class="flex flex-wrap items-center justify-between gap-3">
+              <button onclick="window.print()"
+                class="px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-navy-900 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                Print / Export PDF
+              </button>
+              <button id="approveSaveBtn" onclick="approveAndSaveDraft()" disabled
+                class="px-5 py-2.5 rounded-xl bg-ambercta-500 text-navy-950 font-bold text-xs sm:text-sm shadow-sm transition flex items-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed hover:bg-amber-400 cursor-pointer">
+                <i data-lucide="bookmark-check" class="w-4 h-4"></i>
+                Approve &amp; Save to Lesson Bank
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== VIEW 2: LESSON BANK ===== -->
+    <div id="lessonBankView" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h2 class="text-xl font-extrabold text-navy-900 flex items-center gap-2">
+            <i data-lucide="folder-kanban" class="w-5 h-5 text-eco-600"></i>
+            Shared Lesson Bank
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Approved socio-ecological math drafts saved locally in your browser.</p>
+        </div>
+        <button onclick="switchView('planner')"
+          class="px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          New Lesson Draft
+        </button>
+      </div>
+
+      <div id="lessonBankGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= QUALITY STANDARDS MODAL ================= -->
+  <div id="qualityModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm no-print">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 bg-navy-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-5 h-5 text-amber-400"></i>
+          <h3 class="text-base font-bold">Quality Standards &amp; Validation</h3>
+        </div>
+        <button onclick="closeQualityModal()" class="text-slate-300 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-4 text-sm text-slate-700">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          EcoMath Co-Designer keeps teachers in the driver's seat. Every AI-generated draft must be reviewed against these four pillars before classroom use:
+        </p>
+        <div class="space-y-3">
+          <div class="flex gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <i data-lucide="check-circle-2" class="w-5 h-5 text-eco-600 flex-shrink-0 mt-0.5"></i>
+            <div>
+              <p class="font-bold text-navy-900 text-xs">1. Mathematical Accuracy</p>
+              <p class="text-xs text-slate-600">Models, domain/range assumptions, formulas, and units are rigorously verified for the target grade level.</p>
+            </div>
+          </div>
+          <div class="flex gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <i data-lucide="leaf" class="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5"></i>
+            <div>
+              <p class="font-bold text-navy-900 text-xs">2. Socio-Ecological Relevance</p>
+              <p class="text-xs text-slate-600">Connects mathematics to authentic environmental challenges and community equity without superficial word problems.</p>
+            </div>
+          </div>
+          <div class="flex gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <i data-lucide="laptop" class="w-5 h-5 text-sky-600 flex-shrink-0 mt-0.5"></i>
+            <div>
+              <p class="font-bold text-navy-900 text-xs">3. Digital Tool Integration</p>
+              <p class="text-xs text-slate-600">GeoGebra, Desmos, Spreadsheets, CODAP, or Python are used purposefully to explore patterns, sliders, and real data.</p>
+            </div>
+          </div>
+          <div class="flex gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <i data-lucide="users" class="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5"></i>
+            <div>
+              <p class="font-bold text-navy-900 text-xs">4. Equity &amp; Accessibility</p>
+              <p class="text-xs text-slate-600">Provides low-floor, high-ceiling entry points so every student can reason critically and contribute to eco-solutions.</p>
+            </div>
+          </div>
+        </div>
+        <button onclick="closeQualityModal()" class="w-full py-2.5 rounded-xl bg-navy-900 text-white font-semibold text-xs hover:bg-navy-800 transition">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TOAST CONTAINER ================= -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print"></div>
+
+  <!-- ================= JAVASCRIPT LOGIC ================= -->
+  <script>
+    // --- DATA & CONSTANTS ---
+    const PRESET_TOPICS = [
+      {
+        id: 'urban-heat',
+        emoji: '🌳',
+        title: 'Urban Heat & Canopy Coverage',
+        desc: 'Analyze surface temperature vs. tree shade with GeoGebra/Desmos.'
+      },
+      {
+        id: 'carbon-commute',
+        emoji: '🚌',
+        title: 'Carbon Footprint & Commuting',
+        desc: 'Model school transport emissions & reduction scenarios.'
+      },
+      {
+        id: 'coastal-erosion',
+        emoji: '🌊',
+        title: 'Coastal Erosion & Sea-Level Rise',
+        desc: 'Use exponential/linear regression on shoreline data.'
+      },
+      {
+        id: 'food-waste',
+        emoji: '🍎',
+        title: 'Food Waste & Water Footprint',
+        desc: 'Analyze cafeteria waste distributions & water cost.'
+      },
+      {
+        id: 'solar-efficiency',
+        emoji: '☀️',
+        title: 'Solar Panel Efficiency',
+        desc: 'Explore angle, irradiance, and quadratic/trig optimization.'
+      },
+      {
+        id: 'biodiversity-corridors',
+        emoji: '🦋',
+        title: 'Biodiversity & Habitat Fragmentation',
+        desc: 'Model area-perimeter ratios & species corridors.'
+      }
+    ];
+
+    const MATH_STRANDS = [
+      'Functions & Modeling',
+      'Statistics & Data',
+      'Geometry & Spatial',
+      'Calculus / Rates of Change',
+      'Probability'
+    ];
+
+    const DIGITAL_TOOLS = [
+      'GeoGebra',
+      'Desmos',
+      'Spreadsheet (Excel/Sheets)',
+      'CODAP',
+      'Python / Jupyter'
+    ];
+
+    const STORAGE_KEY = 'ecomath_lesson_bank_v1';
+
+    // --- APP STATE ---
+    let state = {
+      topicMode: 'preset', // 'preset' | 'upload'
+      selectedPresetId: 'urban-heat',
+      uploadedPhotoBase64: null,
+      uploadedPhotoMime: null,
+      selectedStrands: ['Functions & Modeling', 'Statistics & Data'],
+      selectedTools: ['Desmos', 'GeoGebra'],
+      taskDepth: 'Deep Modeling',
+      currentDraft: null,
+      lessonBank: []
+    };
+
+    // --- INITIALIZATION ---
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLessonBank();
+      renderPresetDropdown();
+      renderQuickStartCards();
+      renderChips('mathStrandsContainer', MATH_STRANDS, state.selectedStrands, 'strand');
+      renderChips('digitalToolsContainer', DIGITAL_TOOLS, state.selectedTools, 'tool');
+      handlePresetChange(state.selectedPresetId);
+      updateBankBadge();
+      lucide.createIcons();
+    });
+
+    // --- UI HELPERS ---
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-600 text-white'
+        : type === 'info'
+          ? 'bg-navy-900 text-white'
+          : 'bg-eco-600 text-white';
+      toast.className = `animate-toast px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 ${colors}`;
+      toast.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-triangle' : 'check-circle-2'}" class="w-4 h-4"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+      setTimeout(() => toast.remove(), 3500);
+    }
+
+    function switchView(view) {
+      const plannerView = document.getElementById('plannerView');
+      const heroSection = document.getElementById('heroSection');
+      const bankView = document.getElementById('lessonBankView');
+      const navCo = document.getElementById('navCoDesigner');
+      const navBank = document.getElementById('navLessonBank');
+
+      if (view === 'planner') {
+        plannerView.classList.remove('hidden');
+        heroSection.classList.remove('hidden');
+        bankView.classList.add('hidden');
+        navCo.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-navy-900 shadow-sm flex items-center gap-1.5';
+        navBank.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-200 hover:bg-navy-800 flex items-center gap-1.5';
+      } else {
+        plannerView.classList.add('hidden');
+        heroSection.classList.add('hidden');
+        bankView.classList.remove('hidden');
+        navBank.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white text-navy-900 shadow-sm flex items-center gap-1.5';
+        navCo.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-200 hover:bg-navy-800 flex items-center gap-1.5';
+        renderLessonBank();
+      }
+      lucide.createIcons();
+    }
+
+    function openQualityModal() {
+      document.getElementById('qualityModal').classList.remove('hidden');
+    }
+
+    function closeQualityModal() {
+      document.getElementById('qualityModal').classList.add('hidden');
+    }
+
+    function switchTopicTab(mode) {
+      state.topicMode = mode;
+      const tabPreset = document.getElementById('topicTabPreset');
+      const tabUpload = document.getElementById('topicTabUpload');
+      const presetCont = document.getElementById('presetTopicContainer');
+      const uploadCont = document.getElementById('uploadTopicContainer');
+
+      if (mode === 'preset') {
+        tabPreset.className = 'py-2 text-xs font-semibold rounded-lg transition-all bg-white text-navy-900 shadow-sm';
+        tabUpload.className = 'py-2 text-xs font-semibold rounded-lg transition-all text-slate-600 hover:text-navy-900 flex items-center justify-center gap-1';
+        presetCont.classList.remove('hidden');
+        uploadCont.classList.add('hidden');
+      } else {
+        tabUpload.className = 'py-2 text-xs font-semibold rounded-lg transition-all bg-white text-navy-900 shadow-sm flex items-center justify-center gap-1';
+        tabPreset.className = 'py-2 text-xs font-semibold rounded-lg transition-all text-slate-600 hover:text-navy-900';
+        presetCont.classList.add('hidden');
+        uploadCont.classList.remove('hidden');
+      }
+    }
+
+    function renderPresetDropdown() {
+      const sel = document.getElementById('presetTopicSelect');
+      sel.innerHTML = PRESET_TOPICS.map(t => `<option value="${t.id}">${t.emoji} ${t.title}</option>`).join('');
+    }
+
+    function handlePresetChange(id) {
+      state.selectedPresetId = id;
+      const topic = PRESET_TOPICS.find(t => t.id === id) || PRESET_TOPICS[0];
+      document.getElementById('presetTopicSelect').value = topic.id;
+      document.getElementById('selectedPresetEmoji').textContent = topic.emoji;
+      document.getElementById('selectedPresetTitle').textContent = topic.title;
+      document.getElementById('selectedPresetDesc').textContent = topic.desc;
+    }
+
+    function renderQuickStartCards() {
+      const grid = document.getElementById('quickStartGrid');
+      grid.innerHTML = PRESET_TOPICS.map(t => `
+        <button type="button" onclick="selectQuickStart('${t.id}')"
+          class="text-left p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-eco-500 hover:shadow-md transition-all group cursor-pointer flex flex-col gap-2">
+          <div class="text-2xl">${t.emoji}</div>
+          <h4 class="text-sm font-bold text-navy-900 group-hover:text-eco-600 transition leading-snug">${t.title}</h4>
+          <p class="text-xs text-slate-500 leading-relaxed">${t.desc}</p>
+        </button>
+      `).join('');
+    }
+
+    function selectQuickStart(id) {
+      switchTopicTab('preset');
+      handlePresetChange(id);
+      const card = document.getElementById('selectedPresetCard');
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.add('ring-2', 'ring-ambercta-500');
+      setTimeout(() => card.classList.remove('ring-2', 'ring-ambercta-500'), 1400);
+      showToast('Topic selected! Adjust parameters or click Co-Design with AI.', 'info');
+    }
+
+    function renderChips(containerId, items, selectedList, type) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = items.map(item => {
+        const isActive = selectedList.includes(item);
+        const cls = isActive
+          ? 'bg-eco-600 text-white border-eco-600 shadow-sm'
+          : 'bg-white text-slate-700 border-slate-300 hover:border-eco-500';
+        return `
+          <button type="button" onclick="toggleChip('${type}', '${item.replace(/'/g, "\\'")}')"
+            class="px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${cls}">
+            ${item}
+          </button>`;
+      }).join('');
+    }
+
+    function toggleChip(type, value) {
+      const list = type === 'strand' ? state.selectedStrands : state.selectedTools;
+      const idx = list.indexOf(value);
+      if (idx > -1) {
+        if (list.length > 1) list.splice(idx, 1);
+        else showToast(`Keep at least one ${type === 'strand' ? 'math strand' : 'digital tool'} selected.`, 'info');
+      } else {
+        list.push(value);
+      }
+      renderChips(
+        type === 'strand' ? 'mathStrandsContainer' : 'digitalToolsContainer',
+        type === 'strand' ? MATH_STRANDS : DIGITAL_TOOLS,
+        list,
+        type
+      );
+    }
+
+    function setTaskDepth(depth) {
+      state.taskDepth = depth;
+      const balBtn = document.getElementById('depthBalancedBtn');
+      const deepBtn = document.getElementById('depthDeepBtn');
+      if (depth === 'Balanced') {
+        balBtn.className = 'p-2.5 rounded-xl border-2 text-left transition-all border-navy-900 bg-navy-900 text-white shadow-sm';
+        balBtn.querySelector('p:last-child').className = 'text-[10px] text-slate-300 leading-tight mt-0.5';
+        deepBtn.className = 'p-2.5 rounded-xl border-2 text-left transition-all border-slate-200 bg-white hover:border-slate-300';
+        deepBtn.querySelector('p:last-child').className = 'text-[10px] text-slate-500 leading-tight mt-0.5';
+      } else {
+        deepBtn.className = 'p-2.5 rounded-xl border-2 text-left transition-all border-navy-900 bg-navy-900 text-white shadow-sm';
+        deepBtn.querySelector('p:last-child').className = 'text-[10px] text-slate-300 leading-tight mt-0.5';
+        balBtn.className = 'p-2.5 rounded-xl border-2 text-left transition-all border-slate-200 bg-white hover:border-slate-300';
+        balBtn.querySelector('p:last-child').className = 'text-[10px] text-slate-500 leading-tight mt-0.5';
+      }
+    }
+
+    // --- PHOTO UPLOAD & DRAG/DROP ---
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.currentTarget.classList.add('border-eco-500', 'bg-eco-50');
+    }
+    function handleDragLeave(e) {
+      e.currentTarget.classList.remove('border-eco-500', 'bg-eco-50');
+    }
+    function handleDrop(e) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('border-eco-500', 'bg-eco-50');
+      const file = e.dataTransfer.files?.[0];
+      if (file) processUploadedFile(file);
+    }
+    function handleFileSelect(e) {
+      const file = e.target.files?.[0];
+      if (file) processUploadedFile(file);
+    }
+    function processUploadedFile(file) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        showToast('Please upload a JPG, PNG, or WebP image.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target.result;
+        state.uploadedPhotoMime = file.type;
+        state.uploadedPhotoBase64 = dataUrl.split(',')[1];
+        document.getElementById('uploadPreviewImg').src = dataUrl;
+        document.getElementById('uploadPlaceholder').classList.add('hidden');
+        document.getElementById('uploadPreviewWrap').classList.remove('hidden');
+        showToast('Photo uploaded! Add a brief observation comment below.');
+      };
+      reader.readAsDataURL(file);
+    }
+    function removeUploadedPhoto(e) {
+      e.stopPropagation();
+      state.uploadedPhotoBase64 = null;
+      state.uploadedPhotoMime = null;
+      document.getElementById('photoFileInput').value = '';
+      document.getElementById('uploadPreviewImg').src = '';
+      document.getElementById('uploadPreviewWrap').classList.add('hidden');
+      document.getElementById('uploadPlaceholder').classList.remove('hidden');
+    }
+
+    function resetForm() {
+      switchTopicTab('preset');
+      handlePresetChange('urban-heat');
+      document.getElementById('photoCommentInput').value = '';
+      document.getElementById('standardInput').value = '';
+      document.getElementById('gradeLevelSelect').value = 'Grade 9 (High School)';
+      document.getElementById('paramSessions').value = 2;
+      document.getElementById('paramMinutes').value = 50;
+      document.getElementById('paramStudents').value = 30;
+      document.getElementById('paramGroupSize').value = 4;
+      setTaskDepth('Deep Modeling');
+      showToast('Planning form reset.', 'info');
+    }
+
+    // --- DRAFT TABS ---
+    function switchDraftTab(tabName) {
+      const tabs = ['overview', 'digital', 'activity', 'reflection'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`dtab-${t}`);
+        const panel = document.getElementById(`dpanel-${t}`);
+        if (t === tabName) {
+          btn.className = 'dtab px-3.5 py-2.5 text-xs font-bold border-b-2 border-eco-600 text-eco-600 whitespace-nowrap';
+          panel.classList.remove('hidden');
+        } else {
+          btn.className = 'dtab px-3.5 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-navy-900 whitespace-nowrap';
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    // --- VALIDATION CHECKLIST ---
+    function updateValidationState() {
+      const checks = Array.from(document.querySelectorAll('.val-check'));
+      const checkedCount = checks.filter(c => c.checked).length;
+      document.getElementById('checklistProgress').textContent = `${checkedCount}/4 Checked`;
+      document.getElementById('approveSaveBtn').disabled = checkedCount < 4;
+    }
+
+    function resetChecklist() {
+      document.querySelectorAll('.val-check').forEach(c => c.checked = false);
+      updateValidationState();
+    }
+
+    // --- GEMINI API GENERATION + FALLBACK ---
+    function gatherInputSummary() {
+      const grade = document.getElementById('gradeLevelSelect').value;
+      const standard = document.getElementById('standardInput').value.trim() || 'Model real-world relationships mathematically and interpret parameters in a socio-ecological context.';
+      const sessions = document.getElementById('paramSessions').value || 2;
+      const minutes = document.getElementById('paramMinutes').value || 50;
+      const students = document.getElementById('paramStudents').value || 30;
+      const groupSize = document.getElementById('paramGroupSize').value || 4;
+      const comment = document.getElementById('photoCommentInput').value.trim();
+      const preset = PRESET_TOPICS.find(t => t.id === state.selectedPresetId);
+
+      const topicTitle = state.topicMode === 'upload'
+        ? (comment ? comment.slice(0, 65) + (comment.length > 65 ? '...' : '') : 'Local Socio-Ecological Photo Context')
+        : preset.title;
+
+      const topicDetail = state.topicMode === 'upload'
+        ? (comment || 'Analyze the uploaded photograph of a local environmental issue and design a mathematical investigation around it.')
+        : preset.desc;
+
+      return { grade, standard, sessions, minutes, students, groupSize, topicTitle, topicDetail, comment };
+    }
+
+    async function generateLessonDraft() {
+      const input = gatherInputSummary();
+      setLoadingUI(true, 'Analyzing socio-ecological context...');
+
+      const loadingSteps = [
+        'Integrating digital tool activities...',
+        'Scaffolding student modeling tasks...',
+        'Preparing critical eco-reflection prompts...'
+      ];
+      let stepIdx = 0;
+      const stepTimer = setInterval(() => {
+        if (stepIdx < loadingSteps.length) {
+          document.getElementById('loadingTitle').textContent = loadingSteps[stepIdx++];
+        }
+      }, 1500);
+
+      try {
+        const promptText = `
+You are EcoMath Co-Designer, an expert Mathematics Curriculum Designer specializing in Socio-Ecological Mathematics and digital tools (${state.selectedTools.join(', ')}).
+Design a classroom-ready lesson plan completely in English.
+
+Parameters:
+- Grade Level: ${input.grade}
+- Socio-Ecological Topic: ${input.topicTitle} (${input.topicDetail})
+- Math Strands: ${state.selectedStrands.join(', ')}
+- Digital Tools: ${state.selectedTools.join(', ')}
+- Curriculum Standard / Objective: ${input.standard}
+- Pacing: ${input.sessions} sessions × ${input.minutes} minutes | ${input.students} students in groups of ${input.groupSize}
+- Task Depth: ${state.taskDepth}
+
+Return ONLY valid JSON matching the exact schema requested.
+`;
+
+        const parts = [{ text: promptText }];
+        if (state.topicMode === 'upload' && state.uploadedPhotoBase64 && state.uploadedPhotoMime) {
+          parts.push({
+            inlineData: {
+              mimeType: state.uploadedPhotoMime,
+              data: state.uploadedPhotoBase64
+            }
+          });
+        }
+
+        const draft = await callGeminiStructured(parts);
+        draft.meta = {
+          id: 'draft_' + Date.now(),
+          createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          grade: input.grade,
+          tools: [...state.selectedTools],
+          strands: [...state.selectedStrands],
+          taskDepth: state.taskDepth,
+          topicMode: state.topicMode,
+          photoPreview: state.topicMode === 'upload' && state.uploadedPhotoBase64
+            ? `data:${state.uploadedPhotoMime};base64,${state.uploadedPhotoBase64}`
+            : null
+        };
+        state.currentDraft = draft;
+        renderDraft(draft);
+        showToast('Lesson draft generated! Review and validate below.');
+      } catch (err) {
+        // Graceful fallback so prototype always works seamlessly
+        const fallback = buildFallbackDraft(input);
+        state.currentDraft = fallback;
+        renderDraft(fallback);
+        showToast('Generated using offline preview template.', 'info');
+      } finally {
+        clearInterval(stepTimer);
+        setLoadingUI(false);
+      }
+    }
+
+    async function refineCurrentDraft() {
+      const instruction = document.getElementById('refineInput').value.trim();
+      if (!instruction || !state.currentDraft) {
+        showToast('Type a follow-up instruction first.', 'info');
+        return;
+      }
+
+      const btn = document.getElementById('refineBtn');
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Refining...</span>`;
+      lucide.createIcons();
+
+      try {
+        const promptText = `
+You are EcoMath Co-Designer. Refine this existing Mathematics Socio-Ecological Lesson Plan JSON according to the teacher's follow-up instruction.
+Instruction: "${instruction}"
+
+Existing Draft JSON:
+${JSON.stringify({
+          title: state.currentDraft.title,
+          summary: state.currentDraft.summary,
+          guidingQuestion: state.currentDraft.guidingQuestion,
+          learningObjectives: state.currentDraft.learningObjectives,
+          contextNarrative: state.currentDraft.contextNarrative,
+          pacing: state.currentDraft.pacing,
+          digitalToolGuide: state.currentDraft.digitalToolGuide,
+          studentActivitySheet: state.currentDraft.studentActivitySheet,
+          reflectionQuestions: state.currentDraft.reflectionQuestions
+        })}
+
+Return the updated complete JSON in English.
+`;
+        const updated = await callGeminiStructured([{ text: promptText }]);
+        updated.meta = state.currentDraft.meta;
+        state.currentDraft = updated;
+        renderDraft(updated);
+        document.getElementById('refineInput').value = '';
+        showToast('Draft refined based on your instruction!');
+      } catch (err) {
+        // Lightweight offline refinement fallback
+        state.currentDraft.summary += ` (Refined note: ${instruction})`;
+        state.currentDraft.studentActivitySheet.push({
+          stepTitle: 'Teacher Refinement Addition',
+          task: `Adapted task responding to: "${instruction}"`,
+          expectedOutput: 'Updated student response or model adjustment.'
+        });
+        renderDraft(state.currentDraft);
+        document.getElementById('refineInput').value = '';
+        showToast('Applied refinement note (offline mode).', 'info');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="wand-2" class="w-3.5 h-3.5 text-amber-400"></i><span>Refine Draft</span>`;
+        lucide.createIcons();
+      }
+    }
+
+    async function callGeminiStructured(parts) {
+      const apiKey = '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const payload = {
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              summary: { type: 'STRING' },
+              guidingQuestion: { type: 'STRING' },
+              learningObjectives: { type: 'ARRAY', items: { type: 'STRING' } },
+              contextNarrative: { type: 'STRING' },
+              pacing: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    phase: { type: 'STRING' },
+                    duration: { type: 'STRING' },
+                    description: { type: 'STRING' }
+                  }
+                }
+              },
+              digitalToolGuide: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    tool: { type: 'STRING' },
+                    setup: { type: 'STRING' },
+                    promptOrFormula: { type: 'STRING' },
+                    studentAction: { type: 'STRING' }
+                  }
+                }
+              },
+              studentActivitySheet: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    stepTitle: { type: 'STRING' },
+                    task: { type: 'STRING' },
+                    expectedOutput: { type: 'STRING' }
+                  }
+                }
+              },
+              reflectionQuestions: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    level: { type: 'STRING' },
+                    question: { type: 'STRING' }
+                  }
+                }
+              }
+            }
+          }
+        }
+      };
+
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error('API request failed');
+      const result = await response.json();
+      const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error('Empty response');
+      return JSON.parse(rawText);
+    }
+
+    function buildFallbackDraft(input) {
+      const tools = state.selectedTools;
+      return {
+        title: `Modeling ${input.topicTitle}`,
+        summary: `A ${input.taskDepth.toLowerCase()} mathematics investigation for ${input.grade} integrating ${tools.join(' & ')} around real-world socio-ecological data.`,
+        guidingQuestion: `How can mathematical modeling help our school community understand and reduce the impact of ${input.topicTitle.toLowerCase()}?`,
+        learningObjectives: [
+          `Identify key variables and constraints connected to ${input.topicTitle}.`,
+          `Construct and interpret mathematical models using ${tools.join(', ')}.`,
+          `Evaluate sustainability interventions quantitatively and communicate trade-offs.`
+        ],
+        contextNarrative: `${input.topicDetail} In groups of ${input.groupSize}, students examine real or simulated local data, question underlying assumptions, and connect mathematical parameters (slopes, growth rates, or distributions) to equitable environmental decisions.`,
+        pacing: [
+          {
+            phase: 'Session 1 — Launch & Explore',
+            duration: `${input.minutes} mins`,
+            description: 'Hook with visual/data evidence, define variables, and begin interactive exploration in digital tools.'
+          },
+          {
+            phase: 'Session 2 — Model & Reflect',
+            duration: `${input.minutes} mins`,
+            description: 'Compare scenarios, test parameters, present recommendations, and discuss socio-ecological equity.'
+          }
+        ],
+        digitalToolGuide: tools.map(tool => ({
+          tool,
+          setup: `Open a blank ${tool} workspace and import the sample dataset (x = time or intervention %, y = measured eco-indicator).`,
+          promptOrFormula: tool.toLowerCase().includes('desmos')
+            ? 'y₁ ~ m·x₁ + b  and add slider k ∈ [0, 1] to test mitigation scenarios.'
+            : tool.toLowerCase().includes('geogebra')
+              ? 'FitLine(listOfPoints) or FitExp(listOfPoints) and measure area/rate changes dynamically.'
+              : 'Create calculated columns for baseline vs. improved sustainability scenarios.',
+          studentAction: 'Adjust sliders or parameters to find the threshold that achieves a 30% environmental improvement.'
+        })),
+        studentActivitySheet: [
+          {
+            stepTitle: 'Part 1: Notice & Wonder',
+            task: `Examine the data/context on ${input.topicTitle}. List two quantities that vary together and one equity question worth asking.`,
+            expectedOutput: 'Labeled variable table with units and 1–2 guiding observations.'
+          },
+          {
+            stepTitle: 'Part 2: Build the Digital Model',
+            task: `Use ${tools[0]} to plot the data and fit an appropriate mathematical model. Record the equation and explain what each parameter means in real life.`,
+            expectedOutput: 'Screenshot/link of digital graph + verbal interpretation of slope/rate.'
+          },
+          {
+            stepTitle: 'Part 3: Action Scenario',
+            task: 'Propose one realistic change for your school or neighborhood. Predict the 5-year impact using your model.',
+            expectedOutput: 'Quantified recommendation comparing baseline vs. intervention.'
+          }
+        ],
+        reflectionQuestions: [
+          {
+            level: 'Analyze (C4)',
+            question: 'Which assumption in your mathematical model might break down in real life, and how would that affect your prediction?'
+          },
+          {
+            level: 'Evaluate (C5)',
+            question: 'Who benefits most and who might be overlooked by the sustainability solution your model recommends?'
+          },
+          {
+            level: 'Create (C6)',
+            question: 'How could you modify your digital tool activity to incorporate additional community-collected data?'
+          }
+        ],
+        meta: {
+          id: 'draft_' + Date.now(),
+          createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          grade: input.grade,
+          tools: [...state.selectedTools],
+          strands: [...state.selectedStrands],
+          taskDepth: state.taskDepth,
+          topicMode: state.topicMode,
+          photoPreview: state.topicMode === 'upload' && state.uploadedPhotoBase64
+            ? `data:${state.uploadedPhotoMime};base64,${state.uploadedPhotoBase64}`
+            : null
+        }
+      };
+    }
+
+    function setLoadingUI(isLoading, titleText = '') {
+      document.getElementById('emptyState').classList.add('hidden');
+      if (isLoading) {
+        document.getElementById('draftState').classList.add('hidden');
+        document.getElementById('loadingState').classList.remove('hidden');
+        if (titleText) document.getElementById('loadingTitle').textContent = titleText;
+      } else {
+        document.getElementById('loadingState').classList.add('hidden');
+      }
+    }
+
+    function renderDraft(draft) {
+      document.getElementById('emptyState').classList.add('hidden');
+      document.getElementById('loadingState').classList.add('hidden');
+      document.getElementById('draftState').classList.remove('hidden');
+
+      document.getElementById('draftTitle').textContent = draft.title;
+      document.getElementById('draftSummary').textContent = draft.summary;
+      document.getElementById('printTitle').textContent = draft.title;
+      document.getElementById('printMeta').textContent = `${draft.meta.grade} • Tools: ${draft.meta.tools.join(', ')} • ${draft.meta.taskDepth}`;
+
+      // Badges
+      const badges = [
+        `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-navy-900 text-white">${draft.meta.grade}</span>`,
+        ...draft.meta.tools.map(t => `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-eco-100 text-eco-700">${t}</span>`),
+        `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">${draft.meta.taskDepth}</span>`
+      ];
+      document.getElementById('draftBadges').innerHTML = badges.join('');
+
+      // Uploaded photo thumbnail
+      if (draft.meta.photoPreview) {
+        document.getElementById('draftPhotoThumb').src = draft.meta.photoPreview;
+        document.getElementById('draftPhotoWrap').classList.remove('hidden');
+      } else {
+        document.getElementById('draftPhotoWrap').classList.add('hidden');
+      }
+
+      // Overview tab
+      document.getElementById('draftGuidingQ').textContent = draft.guidingQuestion;
+      document.getElementById('draftObjectives').innerHTML = (draft.learningObjectives || []).map(o => `<li>${o}</li>`).join('');
+      document.getElementById('draftContext').textContent = draft.contextNarrative;
+      document.getElementById('draftPacing').innerHTML = (draft.pacing || []).map(p => `
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-xs font-bold text-navy-900">${p.phase}</span>
+            <span class="text-[11px] font-semibold text-eco-700 bg-eco-50 px-2 py-0.5 rounded-full">${p.duration}</span>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">${p.description}</p>
+        </div>
+      `).join('');
+
+      // Digital Tool Guide tab
+      document.getElementById('draftDigitalGuide').innerHTML = (draft.digitalToolGuide || []).map(g => `
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-md bg-navy-900 text-white text-xs font-bold">${g.tool}</span>
+          </div>
+          <p class="text-xs text-slate-700"><strong>Setup:</strong> ${g.setup}</p>
+          <div class="p-2.5 rounded-lg bg-white border border-slate-200 font-mono text-xs text-eco-700">${g.promptOrFormula}</div>
+          <p class="text-xs text-slate-700"><strong>Student Action:</strong> ${g.studentAction}</p>
+        </div>
+      `).join('');
+
+      // Student Activity Sheet tab
+      document.getElementById('draftActivitySteps').innerHTML = (draft.studentActivitySheet || []).map((s, idx) => `
+        <div class="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-1.5">
+          <p class="text-xs font-bold text-eco-700">${idx + 1}. ${s.stepTitle}</p>
+          <p class="text-sm text-slate-800">${s.task}</p>
+          <p class="text-xs text-slate-500 pt-1"><strong>Expected Output:</strong> ${s.expectedOutput}</p>
+        </div>
+      `).join('');
+
+      // Critical HOTS tab
+      document.getElementById('draftHotsList').innerHTML = (draft.reflectionQuestions || []).map(q => `
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
+          <span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800 text-[11px] font-bold flex-shrink-0">${q.level}</span>
+          <p class="text-sm text-slate-800 leading-relaxed">${q.question}</p>
+        </div>
+      `).join('');
+
+      switchDraftTab('overview');
+      resetChecklist();
+      lucide.createIcons();
+    }
+
+    // --- LESSON BANK (LOCALSTORAGE) ---
+    function loadLessonBank() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        state.lessonBank = raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        state.lessonBank = [];
+      }
+    }
+
+    function saveLessonBankToStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.lessonBank));
+      updateBankBadge();
+    }
+
+    function updateBankBadge() {
+      document.getElementById('bankCountBadge').textContent = state.lessonBank.length;
+    }
+
+    function approveAndSaveDraft() {
+      if (!state.currentDraft) return;
+      const exists = state.lessonBank.some(d => d.meta.id === state.currentDraft.meta.id);
+      if (!exists) {
+        state.lessonBank.unshift(JSON.parse(JSON.stringify(state.currentDraft)));
+      }
+      saveLessonBankToStorage();
+      showToast('Draft approved and saved to your Lesson Bank!');
+    }
+
+    function renderLessonBank() {
+      const grid = document.getElementById('lessonBankGrid');
+      if (state.lessonBank.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+            <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
+              <i data-lucide="folder-open" class="w-7 h-7"></i>
+            </div>
+            <h3 class="text-base font-bold text-navy-900">No saved drafts yet</h3>
+            <p class="text-xs text-slate-500 mt-1 mb-4">Generate a lesson draft in the Co-Designer, complete the Validation Checklist, and approve it to save here.</p>
+            <button onclick="switchView('planner')" class="px-4 py-2 rounded-xl bg-eco-600 text-white text-xs font-semibold hover:bg-eco-500 transition">Go to Co-Designer</button>
+          </div>`;
+        lucide.createIcons();
+        return;
+      }
+
+      grid.innerHTML = state.lessonBank.map((d, idx) => `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          ${d.meta.photoPreview
+            ? `<img src="${d.meta.photoPreview}" alt="Issue photo" class="w-full h-36 object-cover border-b border-slate-100" />`
+            : `<div class="h-2 bg-gradient-to-r from-navy-900 via-eco-600 to-ambercta-500"></div>`
+          }
+          <div class="p-5 flex-1 flex flex-col gap-3">
+            <div class="flex flex-wrap gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-navy-900 text-white">${d.meta.grade}</span>
+              ${d.meta.tools.map(t => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-eco-100 text-eco-700">${t}</span>`).join('')}
+            </div>
+            <h4 class="text-sm font-bold text-navy-900 leading-snug">${d.title}</h4>
+            <p class="text-xs text-slate-500 line-clamp-2 flex-1">${d.summary}</p>
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <span class="text-[11px] text-slate-400">${d.meta.createdAt}</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="openSavedDraft(${idx})" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-eco-600 hover:text-white text-navy-900 text-xs font-semibold transition">Open</button>
+                <button onclick="deleteSavedDraft(${idx})" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition" title="Delete draft">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function openSavedDraft(idx) {
+      const draft = state.lessonBank[idx];
+      if (!draft) return;
+      state.currentDraft = draft;
+      switchView('planner');
+      renderDraft(draft);
+      showToast('Loaded saved draft from Lesson Bank.', 'info');
+    }
+
+    function deleteSavedDraft(idx) {
+      state.lessonBank.splice(idx, 1);
+      saveLessonBankToStorage();
+      renderLessonBank();
+      showToast('Draft removed from Lesson Bank.', 'info');
+    }
+  </script>
+</body>
+</html>
